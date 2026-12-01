@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Violet Ball Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1526">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Violet Ball">
+<style>
+  :root {
+    --bg: #110d19; --panel: #1a1526; --panel2: #231c33; --line: #352a4c;
+    --text: #eee8f8; --muted: #9d91b3; --accent: #a78bfa; --accent2: #f472b6;
+    --good: #4cd38a; --warn: #ffb547; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+           padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  .pill { padding: 4px 10px; border-radius: 99px; font-size: 13px; background: var(--panel2);
+          color: var(--muted); border: 1px solid var(--line); }
+  .pill.live { color: var(--good); border-color: var(--good); }
+  .pill.busy { color: var(--warn); border-color: var(--warn); }
+  .pill.demo { color: var(--accent2); border-color: var(--accent2); }
+  .spacer { flex: 1; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+           padding: 8px 14px; border-radius: 8px; font: inherit; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #1a0b2e; border-color: var(--accent); font-weight: 600; }
+  button.danger { border-color: #5a2a2a; color: var(--bad); }
+  main { padding: 16px; max-width: 1200px; margin: 0 auto; display: grid; gap: 14px; }
+  .banner { padding: 12px 14px; border-radius: 10px; background: #2b2213; border: 1px solid #5a4520; color: #ffd89a; }
+  .banner.info { background: #1f1530; border-color: #4a3470; color: #d8c8ff; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  main > *, .grid > *, .flight > * { min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+  .big { font-size: 40px; font-weight: 700; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 16px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 6px;
+         font-size: 13px; background: var(--panel2); border: 1px solid var(--line); }
+  .bar { height: 6px; background: var(--panel2); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+  .flight { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .flight { grid-template-columns: 1fr; } .big { font-size: 34px; } }
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 8px; }
+  .stats div b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .stats div span { color: var(--muted); font-size: 12px; }
+  canvas { width: 100%; height: 160px; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .tablewrap { max-height: 300px; overflow: auto; }
+  .tablewrap table { min-width: 620px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .empty { color: var(--muted); padding: 10px 0; }
+  .seg button { border-radius: 0; }
+  .seg button:first-child { border-radius: 8px 0 0 8px; }
+  .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .seg button.on { background: var(--accent); color: #1a0b2e; border-color: var(--accent); }
+  .ballviz { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--accent);
+             position: relative; flex: none; }
+  .ballviz::after { content: ""; position: absolute; left: 50%; top: 4px; width: 4px; height: 24px;
+                    margin-left: -2px; background: var(--accent2); border-radius: 2px; }
+  #traj { height: 230px; }
+  #log { font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--muted); max-height: 110px; overflow: auto; white-space: pre-wrap; }
+
+  /* ---- Phone app tweaks ---- */
+  html { -webkit-text-size-adjust: 100%; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+  header { position: sticky; top: 0; z-index: 5;
+           padding-top: calc(14px + env(safe-area-inset-top));
+           padding-left: calc(18px + env(safe-area-inset-left));
+           padding-right: calc(18px + env(safe-area-inset-right)); }
+  main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  button { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  @media (max-width: 720px) {
+    main { padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); gap: 10px; }
+    header { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); gap: 8px; }
+    .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid .card:first-child { grid-column: 1 / -1; }
+    .card { padding: 12px; }
+    .grid .card:not(:first-child) .big { font-size: 26px; }
+    #state { font-size: 22px !important; }
+    button { padding: 11px 14px; min-height: 44px; }
+    .flight .row { gap: 18px !important; }
+    #traj { height: 200px; }
+  }
+  @media (max-width: 360px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Violet <span>Ball</span></h1>
+  <div id="status" class="pill">Not connected</div>
+  <div class="spacer"></div>
+  <button id="btnConnect" class="primary">Connect</button>
+  <button id="btnDemo">Demo mode</button>
+</header>
+
+<main>
+  <div id="noBle" class="banner" hidden>
+    This browser can't use Bluetooth. Use <b>Chrome</b> or <b>Edge</b> on a laptop or Android phone.
+    On iPhone, open this page in the free <b>Bluefy</b> browser. You can still try <b>Demo mode</b> here.
+  </div>
+  <div id="sleepBanner" class="banner info" hidden>
+    The ball is asleep. Press <b>BOOT</b> or <b>EN</b> on the ESP32 to wake it up, then press Connect.
+  </div>
+
+  <!-- Live readings -->
+  <section class="grid">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="label">Spin</div>
+          <div class="big" id="spin">–<small>RPM</small></div>
+          <div class="sub" id="spinSub">– turns per second</div>
+        </div>
+        <div class="ballviz" id="ballviz"></div>
+      </div>
+      <div class="tag" id="spinTag">–</div>
+      <div class="bar"><div id="spinBar"></div></div>
+    </div>
+    <div class="card">
+      <div class="label">Acceleration (gravity removed)</div>
+      <div class="big" id="accel">–<small>g</small></div>
+      <div class="sub" id="accelSub">– m/s²</div>
+      <div class="tag" id="accelTag">–</div>
+      <div class="bar"><div id="accelBar" style="background:var(--accent2)"></div></div>
+    </div>
+    <div class="card">
+      <div class="label">Ball state</div>
+      <div class="big" id="state" style="font-size:30px">–</div>
+      <div class="sub" id="uptime">On for –</div>
+      <div class="sub" id="flightsSoFar">Flights this session: 0</div>
+    </div>
+    <div class="card" id="battCard" hidden>
+      <div class="label">Battery (9V)</div>
+      <div class="big" id="batt">–<small>V</small></div>
+      <div class="sub" id="battSub">–</div>
+      <div class="bar"><div id="battBar" style="background:var(--good)"></div></div>
+    </div>
+  </section>
+
+  <!-- Last flight -->
+  <section class="flight">
+    <div class="card">
+      <div class="label">Last flight</div>
+      <div class="row" style="gap:28px; align-items:flex-end">
+        <div><div class="big" id="height">–<small id="hUnit">m</small></div><div class="sub">height</div></div>
+        <div><div class="big" id="air" style="font-size:30px">–<small>s</small></div><div class="sub">air time</div></div>
+        <div><div class="tag" id="ftype" style="font-size:15px">–</div></div>
+      </div>
+      <div class="sub" id="fExplain" style="margin-top:10px; font-size:14px; color:var(--text)">Toss or drop the ball to see a flight here.</div>
+      <div class="sub" id="fSpeed" style="margin-top:4px"></div>
+    </div>
+    <div class="card">
+      <div class="label">Session bests</div>
+      <div class="stats">
+        <div><b id="bestH">–</b><span>Highest flight</span></div>
+        <div><b id="bestAir">–</b><span>Longest air time</span></div>
+        <div><b id="bestSpin">–</b><span>Fastest spin</span></div>
+        <div><b id="bestAccel">–</b><span>Hardest hit</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trajectory -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="label">Flight path (height over time)</div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--accent)"></span>Last flight</span>
+        <span><span class="dot" style="background:#a78bfa44"></span>Earlier flights</span>
+      </div>
+    </div>
+    <canvas id="traj"></canvas>
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+      <div><b id="tPeak">–</b><span>Highest point</span></div>
+      <div><b id="tPeakT">–</b><span>Time to highest point</span></div>
+      <div><b id="tV0">–</b><span>Speed leaving hand</span></div>
+      <div><b id="tVland">–</b><span>Speed at landing</span></div>
+    </div>
+    <div class="sub" style="margin-top:8px">Shows up-and-down movement only. The sensor can't tell how far sideways the ball went.</div>
+  </section>
+
+  <!-- Chart -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <div class="label">Last 30 seconds</div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--accent)"></span>Spin (RPM)</span>
+        <span><span class="dot" style="background:var(--accent2)"></span>Acceleration (g)</span>
+        <span><span class="dot" style="background:#4cd38a55"></span>In the air</span>
+      </div>
+    </div>
+    <canvas id="chart"></canvas>
+  </section>
+
+  <!-- Flight log -->
+  <section class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:6px">
+      <div class="label">Flight log</div>
+      <div class="row">
+        <div class="seg row" style="gap:0">
+          <button id="uM" class="on">m</button><button id="uFt">ft</button>
+        </div>
+        <button id="btnCsv">Download CSV</button>
+        <button id="btnClearLog">Clear log</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Air time</th><th>Height</th><th>Speed</th><th>Compared to</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="empty" id="logEmpty">No flights yet.</div>
+    </div>
+  </section>
+
+  <!-- Controls -->
+  <section class="card">
+    <div class="label" style="margin-bottom:10px">Ball controls</div>
+    <div class="row">
+      <button id="btnCal" disabled>Recalibrate</button>
+      <button id="btnReset" disabled>Clear last flight</button>
+      <button id="btnSleep" class="danger" disabled>Put ball to sleep</button>
+      <button id="btnDisconnect" disabled>Disconnect</button>
+    </div>
+    <div class="sub" style="margin-top:8px">
+      Recalibrate: set the ball down and keep it still for 2 seconds.
+      Sleep: turns off the radio and sensor to save battery. Press BOOT or EN on the ESP32 to wake it.
+    </div>
+    <div id="log" style="margin-top:10px"></div>
+  </section>
+</main>
+
+<script>
+// ---- Must match the firmware ----
+const SERVICE = 'c0eb0001-0000-4000-8000-00805f9b34fb';
+const DATA    = 'c0eb0007-0000-4000-8000-00805f9b34fb';
+const CMD     = 'c0eb0008-0000-4000-8000-00805f9b34fb';
+const F_TOSS = 1, F_FLYING = 2, F_HAS_FLIGHT = 4, F_HAS_BATT = 8, F_SLEEPING = 16;
+const G = 9.81, MAX_SPIN = 666, HISTORY_S = 30;
+
+const $ = id => document.getElementById(id);
+let device = null, cmdChar = null, userDisconnect = false, demoTimer = null;
+let lastCount = null, units = 'm', ballAngle = 0, lastPacketAt = 0;
+const history = [];            // {t, spin, accel, flying}
+const flights = [];            // logged flights
+const best = { h: 0, air: 0, spin: 0, accel: 0 };
+
+// ---------- Helpers that turn numbers into words ----------
+function spinWords(r) {
+  if (r < 5) return 'Not spinning';
+  if (r < 60) return 'Slow roll';
+  if (r < 200) return 'Spinning';
+  if (r < 400) return 'Fast spin';
+  return 'Very fast spin';
+}
+function accelWords(g) {
+  if (g < 0.1) return 'Calm';
+  if (g < 0.5) return 'Light movement';
+  if (g < 1.5) return 'Strong movement';
+  if (g < 3) return 'Hard throw or hit';
+  return 'Big impact';
+}
+function heightWords(m) {
+  if (m < 0.3) return 'about ankle height';
+  if (m < 0.6) return 'about knee height';
+  if (m < 1.0) return 'about waist height';
+  if (m < 1.5) return 'about chest height';
+  if (m < 1.9) return 'about head height';
+  if (m < 2.2) return 'about the top of a doorway';
+  if (m < 3.05) return 'just under a basketball rim';
+  if (m < 4.5) return 'higher than a basketball rim';
+  if (m < 7) return 'about a 2-story house';
+  return 'a 3-story building or more';
+}
+function fmtLen(m, d = 2) {
+  return units === 'ft' ? (m * 3.281).toFixed(d === 2 ? 1 : d) + ' ft' : m.toFixed(d) + ' m';
+}
+function fmtSpeed(ms) {
+  return units === 'ft' ? (ms * 2.237).toFixed(1) + ' mph' : ms.toFixed(1) + ' m/s';
+}
+function fmtTime(sec) {
+  sec = Math.floor(sec);
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? `${m} min ${s} s` : `${s} s`;
+}
+function logMsg(t) {
+  const el = $('log');
+  el.textContent = `[${new Date().toLocaleTimeString()}] ${t}\n` + el.textContent;
+}
+function setStatus(text, cls = '') {
+  $('status').textContent = text;
+  $('status').className = 'pill ' + cls;
+}
+function setControls(on) {
+  ['btnCal', 'btnReset', 'btnSleep', 'btnDisconnect'].forEach(id => $(id).disabled = !on);
+  $('btnConnect').disabled = on || !navigator.bluetooth;
+  keepAwake(on);
+}
+
+// Keep the phone screen on while connected, so the session doesn't drop mid-toss.
+let wakeLock = null, wantAwake = false;
+async function keepAwake(on) {
+  wantAwake = on;
+  if (!('wakeLock' in navigator)) return;
+  try {
+    if (on && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* not allowed right now; fine */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && wantAwake) keepAwake(true);
+});
+
+// ---------- Packet handling (same path for real ball and demo) ----------
+function handlePacket(dv) {
+  if (dv.byteLength < 18 || dv.getUint8(0) !== 1) return;
+  const p = {
+    spin: dv.getUint16(1, true),
+    accel: dv.getUint16(3, true) / 100,
+    air: dv.getUint16(5, true) / 1000,
+    height: dv.getUint16(7, true) / 100,
+    flags: dv.getUint8(9),
+    count: dv.getUint16(10, true),
+    battMV: dv.getUint16(12, true),
+    uptime: dv.getUint32(14, true),
+  };
+  lastPacketAt = performance.now();
+  const flying = !!(p.flags & F_FLYING);
+
+  if (p.flags & F_SLEEPING) {
+    $('sleepBanner').hidden = false;
+    setStatus('Ball asleep', 'busy');
+    logMsg('Ball says it is going to sleep.');
+    return;
+  }
+
+  // Live tiles
+  $('spin').innerHTML = `${p.spin}<small>RPM</small>`;
+  $('spinSub').textContent = `${(p.spin / 60).toFixed(1)} turns per second`;
+  $('spinTag').textContent = spinWords(p.spin);
+  $('spinBar').style.width = Math.min(100, p.spin / MAX_SPIN * 100) + '%';
+  $('accel').innerHTML = `${p.accel.toFixed(2)}<small>g</small>`;
+  $('accelSub').textContent = `${(p.accel * G).toFixed(1)} m/s²`;
+  $('accelTag').textContent = accelWords(p.accel);
+  $('accelBar').style.width = Math.min(100, p.accel / 4 * 100) + '%';
+  $('state').textContent = flying ? 'In the air' : (p.spin > 15 || p.accel > 0.15 ? 'Moving' : 'At rest');
+  $('state').style.color = flying ? 'var(--good)' : '';
+  $('uptime').textContent = `On for ${fmtTime(p.uptime / 1000)}`;
+
+  if (p.flags & F_HAS_BATT) {
+    $('battCard').hidden = false;
+    const v = p.battMV / 1000;
+    const pct = Math.max(0, Math.min(100, (v - 6.5) / (9.3 - 6.5) * 100));   // rough 9V alkaline curve
+    $('batt').innerHTML = `${v.toFixed(2)}<small>V</small>`;
+    $('battSub').textContent = `about ${pct.toFixed(0)}% left` + (v < 7 ? ' — replace soon' : '');
+    $('battBar').style.width = pct + '%';
+    $('battBar').style.background = v < 7 ? 'var(--bad)' : v < 7.8 ? 'var(--warn)' : 'var(--good)';
+  }
+
+  // Bests
+  best.spin = Math.max(best.spin, p.spin);
+  best.accel = Math.max(best.accel, p.accel);
+
+  // New flight?
+  if (lastCount === null || p.count < lastCount) {     // first packet, or ball restarted
+    lastCount = p.count;
+    if (p.flags & F_HAS_FLIGHT) { const toss = !!(p.flags & F_TOSS); showLastFlight({ air: p.air, height: p.height, toss, speed: flightSpeed(p.air, toss) }); }
+  } else if (p.count > lastCount) {
+    lastCount = p.count;
+    addFlight(p.air, p.height, !!(p.flags & F_TOSS));
+  } else if (!(p.flags & F_HAS_FLIGHT) && $('air').dataset.has) {
+    clearLastFlight();                                   // "Clear last flight" was pressed
+  }
+  updateBests();
+
+  // Chart
+  const t = performance.now() / 1000;
+  history.push({ t, spin: p.spin, accel: p.accel, flying });
+  while (history.length && history[0].t < t - HISTORY_S) history.shift();
+  drawChart();
+
+  ballAngle += p.spin * 6 * 0.2 * 0.25;   // slowed-down spin animation
+  $('ballviz').style.transform = `rotate(${ballAngle}deg)`;
+}
+
+function flightSpeed(air, toss) {
+  return toss ? G * air / 2 : G * air;    // toss: launch speed; drop: landing speed
+}
+let currentFlight = null, animStart = 0;
+function showLastFlight(f) {
+  const { air, height, toss } = f;
+  currentFlight = f;
+  drawTrajectory();
+  $('air').dataset.has = '1';
+  $('height').innerHTML = units === 'ft'
+    ? `${(height * 3.281).toFixed(1)}<small>ft</small>` : `${height.toFixed(2)}<small>m</small>`;
+  $('air').innerHTML = `${air.toFixed(2)}<small>s</small>`;
+  $('ftype').textContent = toss ? '↑ Toss' : '↓ Drop';
+  $('ftype').style.borderColor = toss ? 'var(--accent)' : 'var(--accent2)';
+  $('fExplain').textContent = toss
+    ? `Thrown up and back down to the same level. It peaked about ${fmtLen(height)} above the release point. That's ${heightWords(height)}.`
+    : `Dropped from about ${fmtLen(height)}. That's ${heightWords(height)}.`;
+  const v = flightSpeed(air, toss);
+  $('fSpeed').textContent = toss ? `Left your hand at about ${fmtSpeed(v)}.` : `Hit the ground at about ${fmtSpeed(v)}.`;
+}
+function clearLastFlight() {
+  currentFlight = null;
+  drawTrajectory();
+  delete $('air').dataset.has;
+  $('height').innerHTML = `–<small>${units}</small>`;
+  $('air').innerHTML = '–<small>s</small>';
+  $('ftype').textContent = '–';
+  $('fExplain').textContent = 'Toss or drop the ball to see a flight here.';
+  $('fSpeed').textContent = '';
+}
+function addFlight(air, height, toss) {
+  const f = { n: flights.length + 1, time: new Date(), toss, air, height, speed: flightSpeed(air, toss) };
+  flights.push(f);
+  best.h = Math.max(best.h, height);
+  best.air = Math.max(best.air, air);
+  showLastFlight(f);
+  animateTrajectory();
+  renderLog();
+}
+function updateBests() {
+  $('bestH').textContent = best.h ? fmtLen(best.h) : '–';
+  $('bestAir').textContent = best.air ? best.air.toFixed(2) + ' s' : '–';
+  $('bestSpin').textContent = best.spin ? best.spin + ' RPM' : '–';
+  $('bestAccel').textContent = best.accel ? best.accel.toFixed(2) + ' g' : '–';
+  $('flightsSoFar').textContent = `Flights this session: ${flights.length}`;
+}
+function renderLog() {
+  $('logEmpty').hidden = flights.length > 0;
+  $('logBody').innerHTML = flights.slice().reverse().map(f => `<tr>
+      <td>${f.n}</td><td>${f.time.toLocaleTimeString()}</td>
+      <td>${f.toss ? '↑ Toss' : '↓ Drop'}</td><td>${f.air.toFixed(2)} s</td>
+      <td>${fmtLen(f.height)}</td><td>${fmtSpeed(f.speed)}</td><td>${heightWords(f.height)}</td></tr>`).join('');
+}
+
+// ---------- Chart ----------
+function drawChart() {
+  const c = $('chart'), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const now = performance.now() / 1000;
+  const x = t => (1 - (now - t) / HISTORY_S) * (w - 52) + 36;
+  const maxSpin = Math.max(100, ...history.map(p => p.spin)) * 1.1;
+  const maxAcc = Math.max(1, ...history.map(p => p.accel)) * 1.1;
+
+  // grid + labels
+  ctx.strokeStyle = css.getPropertyValue('--line'); ctx.fillStyle = css.getPropertyValue('--muted');
+  ctx.font = '11px system-ui'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = 6 + (h - 22) * i / 4;
+    ctx.beginPath(); ctx.moveTo(36, y); ctx.lineTo(w - 4, y); ctx.stroke();
+    ctx.fillText(Math.round(maxSpin * (1 - i / 4)), 2, y + 4);
+  }
+  for (let s = 0; s <= HISTORY_S; s += 10) ctx.fillText(s ? `-${s}s` : 'now', x(now - s) - 10, h - 4);
+
+  // in-the-air shading
+  ctx.fillStyle = '#4cd38a33';
+  for (let i = 1; i < history.length; i++) {
+    if (history[i].flying) ctx.fillRect(x(history[i - 1].t), 6, x(history[i].t) - x(history[i - 1].t) + 1, h - 22);
+  }
+  const line = (key, max, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    history.forEach((p, i) => {
+      const y = 6 + (h - 22) * (1 - p[key] / max);
+      i ? ctx.lineTo(x(p.t), y) : ctx.moveTo(x(p.t), y);
+    });
+    ctx.stroke();
+  };
+  line('spin', maxSpin, css.getPropertyValue('--accent'));
+  line('accel', maxAcc, css.getPropertyValue('--accent2'));
+}
+window.addEventListener('resize', () => { drawChart(); drawTrajectory(); });
+
+// ---------- Trajectory (height over time, from air time) ----------
+// Toss: leaves the hand at v0 = g*T/2, goes up, comes back to the same level.
+// Drop: starts at height h with no speed and falls: y = h - g*t^2/2.
+function heightAt(f, t) {
+  return f.toss ? (G * f.air / 2) * t - G * t * t / 2 : f.height - G * t * t / 2;
+}
+function drawTrajectory(animT) {
+  const c = $('traj'), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (!w) return;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue('--accent').trim(), muted = css.getPropertyValue('--muted');
+  const f = currentFlight;
+
+  const statIds = ['tPeak', 'tPeakT', 'tV0', 'tVland'];
+  if (!f) {
+    statIds.forEach(id => $(id).textContent = '–');
+    ctx.fillStyle = muted; ctx.font = '14px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText('Toss or drop the ball to draw its path.', w / 2, h / 2);
+    ctx.textAlign = 'left';
+    return;
+  }
+  const others = flights.slice(-6).filter(o => o !== f);
+  const shown = [f, ...others];
+  const maxT = Math.max(0.4, ...shown.map(o => o.air));
+  const maxH = Math.max(0.3, ...shown.map(o => o.height)) * 1.18;
+  const L = 48, R = 14, T = 12, B = 24;
+  const X = t => L + t / maxT * (w - L - R);
+  const Y = y => T + (1 - y / maxH) * (h - T - B);
+  const toU = m => units === 'ft' ? m * 3.281 : m;
+
+  // grid and labels
+  ctx.strokeStyle = css.getPropertyValue('--line'); ctx.fillStyle = muted; ctx.font = '11px system-ui'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = maxH * i / 4;
+    ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(w - R, Y(y)); ctx.stroke();
+    ctx.fillText(toU(y).toFixed(1) + ' ' + units, 2, Y(y) + 4);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const t = maxT * i / 4;
+    ctx.fillText(t.toFixed(2) + ' s', Math.min(X(t) - 12, w - 40), h - 6);
+  }
+
+  const path = (o, upTo, color, width) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    const steps = 60, end = Math.min(upTo, o.air);
+    for (let i = 0; i <= steps; i++) {
+      const t = end * i / steps, y = Math.max(0, heightAt(o, t));
+      i ? ctx.lineTo(X(t), Y(y)) : ctx.moveTo(X(t), Y(y));
+    }
+    ctx.stroke();
+  };
+  others.forEach(o => path(o, o.air, '#a78bfa44', 2));
+  const upTo = animT === undefined ? f.air : animT;
+  path(f, upTo, accent, 3);
+
+  // ball on the path
+  const bt = Math.min(upTo, f.air), by = Math.max(0, heightAt(f, bt));
+  ctx.fillStyle = css.getPropertyValue('--accent2');
+  ctx.beginPath(); ctx.arc(X(bt), Y(by), 7, 0, Math.PI * 2); ctx.fill();
+
+  // peak / release marker
+  const peakT = f.toss ? f.air / 2 : 0;
+  if (upTo >= peakT) {
+    ctx.fillStyle = accent;
+    ctx.beginPath(); ctx.arc(X(peakT), Y(f.height), 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = css.getPropertyValue('--text'); ctx.font = '12px system-ui';
+    const label = (f.toss ? 'peak ' : 'released at ') + fmtLen(f.height);
+    ctx.fillText(label, Math.min(X(peakT) + 8, w - 110), Math.max(Y(f.height) - 8, 22));
+  }
+
+  // numbers under the chart
+  const v0 = f.toss ? G * f.air / 2 : 0;
+  const vLand = f.toss ? v0 : G * f.air;
+  $('tPeak').textContent = fmtLen(f.height);
+  $('tPeakT').textContent = f.toss ? (f.air / 2).toFixed(2) + ' s' : 'at release';
+  $('tV0').textContent = f.toss ? fmtSpeed(v0) : '0 (dropped)';
+  $('tVland').textContent = fmtSpeed(vLand);
+}
+function animateTrajectory() {
+  animStart = performance.now();
+  const f = currentFlight;
+  const step = () => {
+    if (currentFlight !== f) return;
+    const t = (performance.now() - animStart) / 1000;
+    if (t < f.air) { drawTrajectory(t); requestAnimationFrame(step); }
+    else drawTrajectory();
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------- Bluetooth ----------
+async function connect() {
+  stopDemo();
+  try {
+    if (!device) {
+      setStatus('Choose the ball…', 'busy');
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: 'CoreBall' }, { services: [SERVICE] }],
+        optionalServices: [SERVICE],
+      });
+      device.addEventListener('gattserverdisconnected', onDisconnected);
+    }
+    await openGatt();
+  } catch (e) {
+    setStatus('Not connected');
+    logMsg('Connect failed: ' + e.message);
+  }
+}
+async function openGatt() {
+  userDisconnect = false;
+  setStatus('Connecting…', 'busy');
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService(SERVICE);
+  let dataChar;
+  try {
+    dataChar = await svc.getCharacteristic(DATA);
+    cmdChar = await svc.getCharacteristic(CMD);
+  } catch (e) {
+    throw new Error('The ball is running old firmware. Upload the new CoreBall_Temp.ino first.');
+  }
+  dataChar.addEventListener('characteristicvaluechanged', ev => handlePacket(ev.target.value));
+  await dataChar.startNotifications();
+  $('sleepBanner').hidden = true;
+  lastCount = null;
+  setStatus('Live', 'live');
+  setControls(true);
+  logMsg('Connected to ' + (device.name || 'CoreBall') + '.');
+}
+async function onDisconnected() {
+  setControls(false);
+  cmdChar = null;
+  if (userDisconnect || !$('sleepBanner').hidden) {
+    if ($('sleepBanner').hidden) setStatus('Not connected');
+    return;
+  }
+  logMsg('Lost connection. Trying to reconnect…');
+  for (let i = 1; i <= 3; i++) {
+    setStatus(`Reconnecting (${i}/3)…`, 'busy');
+    await new Promise(r => setTimeout(r, 1500));
+    try { await openGatt(); return; } catch (e) { /* try again */ }
+  }
+  setStatus('Not connected');
+  logMsg('Could not reconnect. Is the ball on and in range?');
+}
+async function send(letter, what) {
+  if (demoTimer) { demoCommand(letter); logMsg(`(demo) ${what}`); return; }
+  if (!cmdChar) return;
+  try {
+    await cmdChar.writeValue(new TextEncoder().encode(letter));
+    logMsg(what);
+  } catch (e) { logMsg('Command failed: ' + e.message); }
+}
+
+$('btnConnect').onclick = connect;
+$('btnDisconnect').onclick = () => {
+  userDisconnect = true;
+  if (demoTimer) { stopDemo(); return; }
+  if (device && device.gatt.connected) device.gatt.disconnect();
+};
+$('btnCal').onclick = () => send('C', 'Recalibrating — keep the ball still for 2 seconds.');
+$('btnReset').onclick = () => send('R', 'Cleared the last flight on the ball.');
+$('btnSleep').onclick = () => {
+  if (confirm('Put the ball to sleep? You will need to press BOOT or EN on the ESP32 to wake it.'))
+    send('S', 'Sent sleep command.');
+};
+
+// ---------- Units, log, CSV ----------
+function setUnits(u) {
+  units = u;
+  $('uM').classList.toggle('on', u === 'm');
+  $('uFt').classList.toggle('on', u === 'ft');
+  $('hUnit') && ($('hUnit').textContent = u);
+  if (currentFlight) showLastFlight(currentFlight);
+  renderLog(); updateBests();
+}
+$('uM').onclick = () => setUnits('m');
+$('uFt').onclick = () => setUnits('ft');
+$('btnClearLog').onclick = () => {
+  if (!flights.length || confirm('Clear the flight log and session bests?')) {
+    flights.length = 0; Object.keys(best).forEach(k => best[k] = 0);
+    renderLog(); updateBests();
+  }
+};
+$('btnCsv').onclick = () => {
+  const rows = [['flight', 'time', 'type', 'air_time_s', 'height_m', 'speed_m_s']];
+  flights.forEach(f => rows.push([f.n, f.time.toISOString(), f.toss ? 'toss' : 'drop',
+    f.air.toFixed(3), f.height.toFixed(3), f.speed.toFixed(2)]));
+  const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `violetball_flights_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
+  a.click();
+};
+
+// ---------- Demo mode (fake data, for testing the page without the ball) ----------
+const demo = { t0: 0, count: 0, air: 0, height: 0, toss: false, flyUntil: 0, nextFlight: 0, spin: 0 };
+function startDemo() {
+  if (device && device.gatt.connected) { userDisconnect = true; device.gatt.disconnect(); }
+  Object.assign(demo, { t0: performance.now(), count: 0, air: 0, height: 0, nextFlight: performance.now() + 3000 });
+  lastCount = null;
+  setStatus('Demo (fake data)', 'demo');
+  setControls(true);
+  $('sleepBanner').hidden = true;
+  demoTimer = setInterval(demoTick, 200);
+  logMsg('Demo mode started. Values are made up.');
+}
+function stopDemo() {
+  if (!demoTimer) return;
+  clearInterval(demoTimer); demoTimer = null;
+  setControls(false); setStatus('Not connected');
+}
+function demoTick() {
+  const now = performance.now();
+  let flags = 0, accel = 0.02 + Math.random() * 0.03;
+  if (now >= demo.nextFlight && !demo.flyUntil) {             // start a flight
+    demo.toss = Math.random() < 0.7;
+    demo.pending = 0.4 + Math.random() * (demo.toss ? 1.1 : 0.4);
+    demo.flyUntil = now + demo.pending * 1000;
+    demo.spin = demo.toss ? 80 + Math.random() * 400 : Math.random() * 30;
+    accel = demo.toss ? 1.5 + Math.random() : 0.9;
+  }
+  if (demo.flyUntil) {
+    flags |= F_FLYING;
+    if (now >= demo.flyUntil) {                                  // land
+      demo.flyUntil = 0; demo.count++;
+      demo.air = demo.pending;
+      demo.height = demo.toss ? G * demo.air ** 2 / 8 : 0.5 * G * demo.air ** 2;
+      demo.lastToss = demo.toss;
+      demo.nextFlight = now + 2500 + Math.random() * 4000;
+      accel = 1 + Math.random() * 2.5;
+      flags &= ~F_FLYING;
+    } else accel = 0.9 + Math.random() * 0.1;
+  }
+  demo.spin *= demo.flyUntil ? 0.99 : 0.7;
+  if (demo.lastToss) flags |= F_TOSS;
+  if (demo.air) flags |= F_HAS_FLIGHT;
+  flags |= F_HAS_BATT;
+  const b = new DataView(new ArrayBuffer(18));
+  b.setUint8(0, 1);
+  b.setUint16(1, Math.round(demo.spin < 2 ? 0 : demo.spin), true);
+  b.setUint16(3, Math.round(accel * 100), true);
+  b.setUint16(5, Math.round(demo.air * 1000), true);
+  b.setUint16(7, Math.round(demo.height * 100), true);
+  b.setUint8(9, flags);
+  b.setUint16(10, demo.count, true);
+  b.setUint16(12, Math.round(8900 - (now - demo.t0) / 50), true);
+  b.setUint32(14, Math.round(now - demo.t0), true);
+  handlePacket(b);
+}
+function demoCommand(letter) {
+  if (letter === 'R') { demo.air = 0; demo.height = 0; demo.lastToss = false; }
+  if (letter === 'S') {
+    clearInterval(demoTimer); demoTimer = null;
+    const b = new DataView(new ArrayBuffer(18)); b.setUint8(0, 1); b.setUint8(9, F_SLEEPING);
+    handlePacket(b); setControls(false);
+  }
+}
+$('btnDemo').onclick = () => demoTimer ? stopDemo() : startDemo();
+
+// ---------- Startup ----------
+if (!navigator.bluetooth) { $('noBle').hidden = false; $('btnConnect').disabled = true; }
+setInterval(() => {   // notice if data stops arriving while "Live"
+  if ($('status').classList.contains('live') && performance.now() - lastPacketAt > 3000)
+    setStatus('Live (no data…)', 'busy');
+  else if ($('status').textContent === 'Live (no data…)' && performance.now() - lastPacketAt < 1000)
+    setStatus('Live', 'live');
+}, 1000);
+renderLog(); updateBests(); drawChart(); drawTrajectory();
+
+// Install as an app + work offline
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+if (navigator.bluetooth && !window.isSecureContext) {
+  $('noBle').hidden = false;
+  $('noBle').innerHTML = 'Bluetooth only works when this page is opened over <b>https://</b> (or localhost). Host it on GitHub Pages and open that link.';
+  $('btnConnect').disabled = true;
+}
+</script>
+</body>
+</html>
